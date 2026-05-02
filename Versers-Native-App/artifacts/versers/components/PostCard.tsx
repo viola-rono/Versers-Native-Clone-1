@@ -1,7 +1,7 @@
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
+import React, { memo, useState } from "react";
 import {
   Dimensions,
   StyleSheet,
@@ -24,7 +24,9 @@ interface PostCardProps {
   onUpdate?: () => void;
 }
 
-export function PostCard({ post, onUpdate }: PostCardProps) {
+const BLURHASH = "L6PZfSi_.AyE_3t7t7R**0o#DgR4";
+
+function PostCardComponent({ post, onUpdate }: PostCardProps) {
   const colors = useColors();
   const router = useRouter();
   const { user } = useAuth();
@@ -48,11 +50,7 @@ export function PostCard({ post, onUpdate }: PostCardProps) {
     if (liked) {
       setLiked(false);
       setLikesCount((c) => c - 1);
-      await supabase
-        .from("likes")
-        .delete()
-        .eq("post_id", post.id)
-        .eq("user_id", user.id);
+      await supabase.from("likes").delete().eq("post_id", post.id).eq("user_id", user.id);
     } else {
       setLiked(true);
       setLikesCount((c) => c + 1);
@@ -91,11 +89,7 @@ export function PostCard({ post, onUpdate }: PostCardProps) {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (saved) {
       setSaved(false);
-      await supabase
-        .from("saves")
-        .delete()
-        .eq("post_id", post.id)
-        .eq("user_id", user.id);
+      await supabase.from("saves").delete().eq("post_id", post.id).eq("user_id", user.id);
     } else {
       setSaved(true);
       await supabase.from("saves").insert({ post_id: post.id, user_id: user.id });
@@ -110,18 +104,19 @@ export function PostCard({ post, onUpdate }: PostCardProps) {
         <TouchableOpacity
           style={styles.userInfo}
           onPress={() => router.push(`/profile/${post.user_id}`)}
+          activeOpacity={0.8}
         >
           <Avatar uri={profile?.avatar_url} size={38} />
           <View style={{ marginLeft: 10 }}>
             <View style={styles.nameRow}>
-              <Text style={[styles.name, { color: colors.foreground }]}>
+              <Text style={[styles.name, { color: colors.foreground }]} selectable={false}>
                 {profile?.full_name ?? profile?.username ?? "User"}
               </Text>
               {profile?.is_verified && (
                 <Feather name="check-circle" size={13} color={colors.verified} style={{ marginLeft: 4 }} />
               )}
             </View>
-            <Text style={[styles.time, { color: colors.mutedForeground }]}>
+            <Text style={[styles.time, { color: colors.mutedForeground }]} selectable={false}>
               @{profile?.username} · {formatTime(post.created_at)}
             </Text>
           </View>
@@ -132,7 +127,7 @@ export function PostCard({ post, onUpdate }: PostCardProps) {
       </View>
 
       {post.content ? (
-        <Text style={[styles.content, { color: colors.foreground }]}>{post.content}</Text>
+        <Text style={[styles.content, { color: colors.foreground }]} selectable={false}>{post.content}</Text>
       ) : null}
 
       {post.media_urls && post.media_urls.length > 0 && (
@@ -141,40 +136,40 @@ export function PostCard({ post, onUpdate }: PostCardProps) {
             source={{ uri: post.media_urls[0] }}
             style={styles.mediaImage}
             contentFit="cover"
+            placeholder={{ blurhash: BLURHASH }}
+            transition={200}
+            recyclingKey={post.media_urls[0]}
           />
         </View>
       )}
 
       <View style={styles.actions}>
-        <TouchableOpacity style={styles.action} onPress={toggleLike}>
+        <TouchableOpacity style={styles.action} onPress={toggleLike} activeOpacity={0.7}>
           <Feather
-            name="heart"
+            name={liked ? "heart" : "heart"}
             size={20}
             color={liked ? "#EF4444" : colors.mutedForeground}
           />
-          <Text style={[styles.actionCount, { color: liked ? "#EF4444" : colors.mutedForeground }]}>
+          <Text style={[styles.actionCount, { color: liked ? "#EF4444" : colors.mutedForeground }]} selectable={false}>
             {likesCount > 0 ? likesCount : ""}
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={styles.action}
-          onPress={() => router.push(`/post/${post.id}`)}
-        >
+        <TouchableOpacity style={styles.action} activeOpacity={0.7}>
           <Feather name="message-circle" size={20} color={colors.mutedForeground} />
-          <Text style={[styles.actionCount, { color: colors.mutedForeground }]}>
+          <Text style={[styles.actionCount, { color: colors.mutedForeground }]} selectable={false}>
             {post.comments_count > 0 ? post.comments_count : ""}
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.action}>
+        <TouchableOpacity style={styles.action} activeOpacity={0.7}>
           <Feather name="repeat" size={20} color={colors.mutedForeground} />
-          <Text style={[styles.actionCount, { color: colors.mutedForeground }]}>
+          <Text style={[styles.actionCount, { color: colors.mutedForeground }]} selectable={false}>
             {post.reposts_count > 0 ? post.reposts_count : ""}
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.action} onPress={toggleSave}>
+        <TouchableOpacity style={styles.action} onPress={toggleSave} activeOpacity={0.7}>
           <Feather
             name="bookmark"
             size={20}
@@ -182,13 +177,15 @@ export function PostCard({ post, onUpdate }: PostCardProps) {
           />
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.action}>
+        <TouchableOpacity style={styles.action} activeOpacity={0.7}>
           <Feather name="share-2" size={20} color={colors.mutedForeground} />
         </TouchableOpacity>
       </View>
     </View>
   );
 }
+
+export const PostCard = memo(PostCardComponent);
 
 const styles = StyleSheet.create({
   card: {

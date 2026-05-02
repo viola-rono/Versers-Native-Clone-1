@@ -16,11 +16,34 @@
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "UIBackgroundModes": ["remote-notification"]
+        "UIBackgroundModes": ["remote-notification"],
+        "NSCameraUsageDescription": "Versers uses your camera to capture photos and videos for posts, stories, and your profile picture.",
+        "NSMicrophoneUsageDescription": "Versers uses your microphone to record voice notes and videos with audio.",
+        "NSPhotoLibraryUsageDescription": "Versers accesses your photo library to let you choose images for posts and your profile.",
+        "NSPhotoLibraryAddUsageDescription": "Versers saves photos and videos to your library when you download media.",
+        "NSLocationWhenInUseUsageDescription": "Versers uses your location to let you share it in chats and discover people nearby.",
+        "NSContactsUsageDescription": "Versers accesses your contacts to help you find and connect with friends on the platform.",
+        "NSFaceIDUsageDescription": "Versers uses Face ID to keep your account secure when accessing sensitive features."
       }
     },
     "android": {
-      "softwareKeyboardLayoutMode": "pan"
+      "softwareKeyboardLayoutMode": "pan",
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE",
+        "READ_MEDIA_IMAGES",
+        "READ_MEDIA_VIDEO",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "READ_CONTACTS",
+        "RECEIVE_BOOT_COMPLETED",
+        "VIBRATE",
+        "POST_NOTIFICATIONS",
+        "USE_BIOMETRIC",
+        "USE_FINGERPRINT"
+      ]
     },
     "web": {
       "favicon": "./assets/images/icon.png"
@@ -42,7 +65,28 @@
           "defaultChannel": "general",
           "sounds": []
         }
-      ]
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Versers accesses your photo library to let you pick images and save media.",
+          "cameraPermission": "Versers uses your camera to capture photos and videos for posts and stories.",
+          "microphonePermission": "Versers uses your microphone to record videos with audio."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Versers uses your location to let you share it in chats and discover people nearby."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Versers accesses your contacts to help you find friends already on the platform."
+        }
+      ],
+      "expo-local-authentication"
     ],
     "experiments": {
       "typedRoutes": true,

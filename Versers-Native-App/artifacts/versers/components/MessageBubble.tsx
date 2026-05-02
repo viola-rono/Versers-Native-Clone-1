@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
@@ -8,7 +8,6 @@ import { AutolinkText } from "./AutolinkText";
 interface MessageBubbleProps {
   message: Message;
   isMine: boolean;
-  showAvatar?: boolean;
   onLongPress?: (message: Message) => void;
 }
 
@@ -40,7 +39,7 @@ function StatusIcon({ status, isMine }: { status: string; isMine: boolean }) {
   }
 }
 
-export function MessageBubble({ message, isMine, onLongPress }: MessageBubbleProps) {
+function MessageBubbleComponent({ message, isMine, onLongPress }: MessageBubbleProps) {
   const colors = useColors();
 
   const formatTime = (ts: string) => {
@@ -63,17 +62,27 @@ export function MessageBubble({ message, isMine, onLongPress }: MessageBubblePro
         <View
           style={[
             styles.replyBox,
-            { borderLeftColor: colors.primary, backgroundColor: isMine ? "rgba(0,0,0,0.15)" : colors.secondary },
+            {
+              borderLeftColor: colors.primary,
+              backgroundColor: isMine ? "rgba(0,0,0,0.15)" : colors.secondary,
+            },
           ]}
         >
-          <Text style={[styles.replyText, { color: isMine ? "rgba(255,255,255,0.7)" : colors.mutedForeground }]} numberOfLines={1} selectable={false}>
+          <Text
+            style={[styles.replyText, { color: isMine ? "rgba(255,255,255,0.7)" : colors.mutedForeground }]}
+            numberOfLines={1}
+            selectable={false}
+          >
             {message.reply_message.content}
           </Text>
         </View>
       )}
 
-      {(message as any).is_edited && (
-        <Text style={[styles.editedLabel, { color: isMine ? "rgba(255,255,255,0.5)" : colors.mutedForeground }]} selectable={false}>
+      {message.is_edited && (
+        <Text
+          style={[styles.editedLabel, { color: isMine ? "rgba(255,255,255,0.5)" : colors.mutedForeground }]}
+          selectable={false}
+        >
           edited
         </Text>
       )}
@@ -103,6 +112,8 @@ export function MessageBubble({ message, isMine, onLongPress }: MessageBubblePro
     </TouchableOpacity>
   );
 }
+
+export const MessageBubble = memo(MessageBubbleComponent);
 
 const styles = StyleSheet.create({
   container: {

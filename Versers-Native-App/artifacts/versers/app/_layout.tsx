@@ -19,7 +19,15 @@ import { usePushNotifications } from "@/hooks/usePushNotifications";
 
 SplashScreen.preventAutoHideAsync();
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      gcTime: 5 * 60_000,
+      retry: 2,
+    },
+  },
+});
 
 function PushNotificationRegistrar() {
   const { user } = useAuth();
@@ -33,6 +41,10 @@ function RootLayoutNav() {
       <PushNotificationRegistrar />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        <Stack.Screen
+          name="terms"
+          options={{ presentation: "card", animation: "fade", gestureEnabled: false }}
+        />
         <Stack.Screen name="(auth)" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
@@ -49,6 +61,10 @@ function RootLayoutNav() {
         />
         <Stack.Screen
           name="settings/index"
+          options={{ presentation: "card", animation: "slide_from_right" }}
+        />
+        <Stack.Screen
+          name="followers/[userId]"
           options={{ presentation: "card", animation: "slide_from_right" }}
         />
         <Stack.Screen

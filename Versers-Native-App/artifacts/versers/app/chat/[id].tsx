@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Clipboard,
   FlatList,
   Modal,
   Platform,
@@ -15,6 +14,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import * as Clipboard from "expo-clipboard";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -290,7 +290,7 @@ export default function ChatDetailScreen() {
 
   const handleCopy = () => {
     if (actionMessage?.content) {
-      Clipboard.setString(actionMessage.content);
+      Clipboard.setStringAsync(actionMessage.content);
     }
     setActionMessage(null);
   };
