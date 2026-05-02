@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Versers"
+version = "1.0.0"
+id = "artifacts/versers"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 24201
+
+[services.development]
+run = "pnpm --filter @workspace/versers run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/versers", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/versers", "run", "serve" ]
+
+[services.env]
+PORT = "24201"
+BASE_PATH = "/"

@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "78XHoZhFfKFjinKgC-qdi"
+uri = "file://artifacts/versers/assets/images/icon.png"
+type = "image"
+title = "versers app icon"

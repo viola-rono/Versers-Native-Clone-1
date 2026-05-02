@@ -1,0 +1,591 @@
+PROJECT: Versers Native Android App
+PACKAGE: com.versers.app
+BACKEND: Supabase (PostgreSQL + Realtime + Storage + Auth)
+TARGET: Production-ready Kotlin Android app using Jetpack Compose + MVVM Clean Architecture
+
+═══════════════════════════════════════════════════════════════════════════════
+SUPABASE CONFIGURATION (USE EXACTLY — DO NOT MODIFY KEYS)
+═══════════════════════════════════════════════════════════════════════════════
+
+Supabase URL: https://gzpniebysmoxlqithmwb.supabase.co
+Project ID: gzpniebysmoxlqithmwb
+Anon Key: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd6cG5pZWJ5c21veGxxaXRobXdiIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NzE0MjgsImV4cCI6MjA5MzI0NzQyOH0.AOvTPcsBacGO-mT5mIV868L9nGEsYIHvsYU3VS2iw5E
+
+Use supabase-kt library (io.github.jan-tennert.supabase) with modules:
+- auth-kt, postgrest-kt, realtime-kt, storage-kt, compose-auth
+Add Ktor client engine (CIO for Android)
+
+═══════════════════════════════════════════════════════════════════════════════
+DATABASE SCHEMA (CREATE ALL TABLES WITH RLS ENABLED)
+═══════════════════════════════════════════════════════════════════════════════
+
+1. profiles (id UUID PRIMARY KEY REFERENCES auth.users, username TEXT UNIQUE, full_name TEXT, avatar_url TEXT, bio TEXT, country TEXT, location TEXT, is_verified BOOLEAN DEFAULT FALSE, followers_count INT DEFAULT 0, following_count INT DEFAULT 0, posts_count INT DEFAULT 0, created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())
+
+2. posts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES profiles(id), content TEXT, media_urls TEXT[], media_type TEXT, background_color TEXT, aspect_ratio TEXT DEFAULT '9:16', likes_count INT DEFAULT 0, comments_count INT DEFAULT 0, reposts_count INT DEFAULT 0, saves_count INT DEFAULT 0, visibility TEXT DEFAULT 'public', created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())
+
+3. comments (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), post_id UUID REFERENCES posts(id), user_id UUID REFERENCES profiles(id), parent_id UUID REFERENCES comments(id) NULL, content TEXT, likes_count INT DEFAULT 0, created_at TIMESTAMP DEFAULT NOW())
+
+4. comment_likes (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), comment_id UUID REFERENCES comments(id), user_id UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), UNIQUE(comment_id, user_id))
+
+5. likes (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), post_id UUID REFERENCES posts(id), user_id UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), UNIQUE(post_id, user_id))
+
+6. saves (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), post_id UUID REFERENCES posts(id), user_id UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), UNIQUE(post_id, user_id))
+
+7. reposts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), post_id UUID REFERENCES posts(id), user_id UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), UNIQUE(post_id, user_id))
+
+8. follows (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), follower_id UUID REFERENCES profiles(id), following_id UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), UNIQUE(follower_id, following_id))
+
+9. messages (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID, sender_id UUID REFERENCES profiles(id), content TEXT, media_urls TEXT[], message_type TEXT DEFAULT 'text', status TEXT DEFAULT 'pending', reply_to UUID REFERENCES messages(id) NULL, created_at TIMESTAMP DEFAULT NOW())
+
+10. conversations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), type TEXT DEFAULT 'direct', title TEXT, created_by UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())
+
+11. conversation_participants (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID REFERENCES conversations(id), user_id UUID REFERENCES profiles(id), joined_at TIMESTAMP DEFAULT NOW(), UNIQUE(conversation_id, user_id))
+
+12. typing_indicators (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), conversation_id UUID REFERENCES conversations(id), user_id UUID REFERENCES profiles(id), is_typing BOOLEAN DEFAULT FALSE, updated_at TIMESTAMP DEFAULT NOW(), UNIQUE(conversation_id, user_id))
+
+13. notifications (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES profiles(id), type TEXT, title TEXT, body TEXT, data JSONB, is_read BOOLEAN DEFAULT FALSE, created_at TIMESTAMP DEFAULT NOW())
+
+14. devices (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES profiles(id), device_name TEXT, device_token TEXT, linked_at TIMESTAMP DEFAULT NOW(), is_active BOOLEAN DEFAULT TRUE)
+
+15. settings (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES profiles(id), theme_color TEXT, is_dark_mode BOOLEAN DEFAULT FALSE, wallpaper_url TEXT, font_size TEXT DEFAULT 'medium', notification_enabled BOOLEAN DEFAULT TRUE, read_receipts BOOLEAN DEFAULT TRUE, screenshot_prevention BOOLEAN DEFAULT FALSE, two_fa_enabled BOOLEAN DEFAULT FALSE, two_fa_secret TEXT, last_seen_visibility TEXT DEFAULT 'everyone', profile_photo_visibility TEXT DEFAULT 'everyone', about_visibility TEXT DEFAULT 'everyone', status_visibility TEXT DEFAULT 'everyone', created_at TIMESTAMP DEFAULT NOW(), updated_at TIMESTAMP DEFAULT NOW())
+
+16. blocked_users (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), blocker_id UUID REFERENCES profiles(id), blocked_id UUID REFERENCES profiles(id), created_at TIMESTAMP DEFAULT NOW(), UNIQUE(blocker_id, blocked_id))
+
+17. view_once_media (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), message_id UUID REFERENCES messages(id), media_url TEXT, viewed_by UUID[], expires_at TIMESTAMP, created_at TIMESTAMP DEFAULT NOW())
+
+18. pending_uploads (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), user_id UUID REFERENCES profiles(id), file_path TEXT, upload_type TEXT, progress INT DEFAULT 0, status TEXT DEFAULT 'pending', retry_count INT DEFAULT 0, created_at TIMESTAMP DEFAULT NOW())
+
+RLS POLICIES: Enable RLS on ALL tables. Users can only read/write their own data unless public (posts with visibility='public'). Followers can see each other's content.
+
+═══════════════════════════════════════════════════════════════════════════════
+APP ARCHITECTURE (MVVM + CLEAN ARCHITECTURE + MODULAR)
+═══════════════════════════════════════════════════════════════════════════════
+
+Project Structure:
+├── app/                          # Application module
+│   ├── src/main/java/com/versers/app/
+│   │   ├── MainActivity.kt
+│   │   ├── VersersApplication.kt
+│   │   ├── di/                   # Hilt modules
+│   │   └── navigation/
+│   ├── feature/
+│   │   ├── auth/                 # Sign up, OTP, Profile setup
+│   │   ├── chat/                 # Messaging, conversations
+│   │   ├── explore/              # Users discovery
+│   │   ├── post/                 # Create post (text/image/video)
+│   │   ├── feed/                 # Video/image feed
+│   │   ├── profile/              # User profile
+│   │   └── settings/             # App settings
+│   ├── core/
+│   │   ├── data/                 # Repositories, data sources
+│   │   ├── domain/               # Use cases, models
+│   │   ├── network/              # Supabase client, API service
+│   │   ├── database/             # Room local cache
+│   │   ├── storage/              # Media cache, thumbnails
+│   │   ├── common/               # Utils, extensions
+│   │   └── ui/                   # Shared UI components
+│   └── build.gradle.kts
+
+Tech Stack:
+- Kotlin 2.0+
+- Jetpack Compose (Material 3)
+- Navigation Compose
+- Hilt (Dependency Injection)
+- Coroutines + Flow
+- Room (Local cache)
+- DataStore (Preferences)
+- Coil (Image loading)
+- ExoPlayer (Video playback)
+- CameraX (Camera capture)
+- WorkManager (Background uploads)
+- Accompanist (Permissions, Pager)
+- Paging 3 (Pagination)
+- Security Crypto (Encrypted storage)
+- QR Code scanning (ZXing)
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 1: AUTHENTICATION & ONBOARDING
+═══════════════════════════════════════════════════════════════════════════════
+
+1.1 EMAIL/PASSWORD SIGN UP
+- Screen: Email input → Password input (min 8 chars, strength indicator) → Confirm password
+- Validate email format, password match
+- Call Supabase Auth: supabase.auth.signUpWith(Email)
+- Show loading state with shimmer
+- On success: Navigate to OTP Verification
+
+1.2 OTP VERIFICATION
+- Screen: 6-digit code input with auto-focus boxes
+- Resend OTP countdown timer (60 seconds)
+- Verify: supabase.auth.verifyEmailOtp()
+- On success: Navigate to Profile Setup
+
+1.3 PROFILE SETUP
+- Screen with step indicator (Step 1/3, 2/3, 3/3)
+  Step 1: Profile Photo
+    - Camera capture (CameraX) or Gallery picker
+    - Circular crop preview
+    - Upload to Supabase Storage: bucket "avatars"
+    - Generate thumbnail 200x200
+  
+  Step 2: Personal Info
+    - Full Name (text field with validation)
+    - Username (unique, alphanumeric + underscore, async availability check)
+    - Bio (max 160 chars, character counter)
+    - Location (auto-detect or manual input)
+    - Country dropdown: Load ALL 195 countries from JSON asset with search/filter
+    - Show validation errors inline
+  
+  Step 3: Review & Submit
+    - Preview all info
+    - Submit to Supabase: Insert into profiles table
+    - On success: Navigate to Home
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 2: BOTTOM NAVIGATION & HOME STRUCTURE
+═══════════════════════════════════════════════════════════════════════════════
+
+Bottom Navigation Bar (5 items):
+1. CHAT (Messages icon) - Conversations list
+2. EXPLORE (Search/People icon) - Discover users
+3. POST (Plus icon, centered elevated) - Create content
+4. FEEDS (Home icon) - Content feed
+5. PROFILE (Person icon) - User profile
+
+Navigation: Use Navigation Compose with nested graphs
+- Each tab maintains its own back stack
+- Smooth transitions between tabs
+- Badge counts on Chat (unread messages) and Profile (notifications)
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 3: CHAT SYSTEM (WHATSAPP-LEVEL FEATURES)
+═══════════════════════════════════════════════════════════════════════════════
+
+3.1 CONVERSATIONS LIST
+- Real-time list using Supabase Realtime
+- Show: Avatar, name, last message preview, timestamp, unread count badge
+- Online status indicator (green dot)
+- Pull-to-refresh
+- Swipe to archive/delete
+- Search conversations
+- Empty state with illustration
+
+3.2 CHAT SCREEN
+- Message bubbles (sent: green gradient, received: white/gray)
+- Message types: Text, Image, Video, Voice Note, Location, Contact, Document
+- Message status indicators:
+  - Single check (Sent)
+  - Double check (Delivered)
+  - Blue double check (Seen/Read)
+  - Clock icon (Pending/No Internet)
+- Typing indicators: "User is typing..." with animated dots
+- Reply to message (swipe left)
+- Forward message
+- Delete for me / Delete for everyone
+- Star message
+- Copy text
+- Share
+- Date headers (Today, Yesterday, etc.)
+- Scroll to bottom button when scrolled up
+- Load more messages on scroll up (pagination)
+
+3.3 MEDIA SHARING IN CHAT
+- Image: Compress before upload, show upload progress
+- Video: Compress, generate thumbnail, upload with progress
+- Location: Use FusedLocationProvider, send coordinates with map preview
+- Contact: Read contacts with permission, send vCard format
+- Voice Note: Record audio, waveform visualization, send
+- Document: File picker, upload with progress
+
+3.4 MESSAGE REALTIME SYNC
+- Subscribe to Supabase Realtime for new messages
+- Update status to 'delivered' when received
+- Update status to 'seen' when user opens chat
+- Handle offline: Queue messages, retry with exponential backoff
+- Show "Waiting for network..." banner when offline
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 4: EXPLORE (USERS DISCOVERY)
+═══════════════════════════════════════════════════════════════════════════════
+
+- Grid/List of users with search
+- Filter by: Online now, Nearby, New users
+- Follow/Unfollow button
+- User cards: Avatar, name, username, bio snippet, follower count
+- Pull-to-refresh
+- Pagination with Paging 3
+- Empty states
+- Suggested users section
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 5: POST CREATION
+═══════════════════════════════════════════════════════════════════════════════
+
+5.1 POST COMPOSER SCREEN
+- Text input with rich formatting
+- Background color picker: Show color palette grid, custom color picker, upload photo as background
+- Media attachments:
+  - Camera: Capture photo/video (CameraX)
+  - Gallery: Multi-select images/videos (max 10)
+  - Photo editor: Crop, rotate, filters, brightness, contrast, saturation, text overlay, stickers, blur, vignette
+  - Video editor: Trim, crop, speed control (0.5x-2x), filters, text overlay, music overlay, mute/unmute
+- Visibility settings: Public, Followers only, Close friends, Custom list
+- Tag people: Search users, add tags
+- Add location
+- Schedule post (optional)
+
+5.2 UPLOAD SYSTEM
+- Show upload progress bar with percentage
+- Background upload using WorkManager
+- Retry on failure (max 3 retries)
+- Compress media before upload:
+  - Images: Max 1080px width, 80% quality JPEG
+  - Videos: 720p, H.264, bitrate 2Mbps
+- Generate thumbnail for videos, store in Supabase Storage
+- Notification when upload completes (success/failure)
+- Drafts: Auto-save to local Room database
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 6: FEEDS (VIDEO/IMAGE FEED — TIKTOK/INSTAGRAM HYBRID)
+═══════════════════════════════════════════════════════════════════════════════
+
+6.1 FEED DESIGN
+- Vertical scrolling feed (like TikTok/Reels)
+- Support ALL video aspect ratios: 9:16, 16:9, 1:1, 4:5, 21:9, 4:3, etc.
+- Auto-play videos when centered on screen
+- Mute/unmute toggle
+- Double-tap to like with heart animation
+- Swipe up/down for next/previous
+- Smooth 60fps scrolling
+
+6.2 VIDEO PLAYER
+- ExoPlayer with custom UI
+- Preload 5 videos ahead (cache to disk)
+- Offline caching: Store last 20 watched videos
+- Auto-create thumbnails and store locally
+- Gestures: 
+  - Vertical scroll: Next/previous video
+  - Horizontal scroll: Skip forward/backward 10s
+  - Double tap right: Skip +10s
+  - Double tap left: Skip -10s
+  - Long press: 2x speed playback
+- Picture-in-picture support
+- Background audio continue option
+
+6.3 INTERACTIONS
+- Like button with animation (scale + color change)
+- Comment button → Open bottom sheet with comments
+- Share button → Native share sheet
+- Save button (bookmark)
+- Repost button → Quote or repost
+- Follow button on creator's profile strip
+- Report content option
+
+6.4 COMMENTS SYSTEM
+- Bottom sheet with drag handle
+- Nested/threaded replies (3 levels deep max)
+- Like comments and replies
+- Pagination: Load 20 comments at a time, "Load more" button
+- Reply to specific comment (shows parent reference)
+- Delete own comments
+- Real-time comment updates
+- Comment input with @mentions support
+
+6.5 FEED PAGINATION & CACHE
+- Paging 3 with RemoteMediator
+- Room database cache for offline viewing
+- Cache thumbnails aggressively
+- LRU cache eviction (max 500MB)
+- Show cached content immediately, refresh in background
+- Pull-to-refresh for latest content
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 7: PROFILE SCREEN
+═══════════════════════════════════════════════════════════════════════════════
+
+7.1 USER PROFILE
+- Cover photo + Profile photo (circular)
+- Name, username, bio, location, website link
+- Stats: Posts count, Followers count, Following count
+- Follow/Unfollow button (if not own profile)
+- Message button
+- Three-dot menu: Block, Report, Share profile, Copy link
+- Content tabs: Posts (grid), Videos, Saved (private), Liked (private)
+- Grid layout for posts (3 columns)
+- Highlight stories (horizontal scroll)
+
+7.2 FOLLOWERS/FOLLOWING LISTS
+- Tab layout: Followers | Following
+- Search within list
+- Sort: Default, Recent, A-Z
+- Follow/Unfollow from list
+- Load with pagination
+
+7.3 PROFILE EDITING
+- Change profile/cover photo
+- Edit name, username, bio, location, website
+- Change country
+- Privacy settings per field
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 8: NOTIFICATIONS
+═══════════════════════════════════════════════════════════════════════════════
+
+8.1 NOTIFICATION TYPES
+- New follower
+- Like on post/comment
+- Comment on post
+- Reply to comment
+- Mention in comment/post
+- Message received
+- Post reposted
+- System announcements
+
+8.2 NOTIFICATION UI
+- List with icons per type
+- Unread indicator (blue dot)
+- Group similar notifications
+- Tap to navigate to relevant screen
+- Swipe to dismiss
+- Mark all as read
+- Settings: Toggle per notification type
+
+8.3 LOCAL NOTIFICATIONS
+- In-app notification banner (like Instagram)
+- Push notifications via Firebase Cloud Messaging
+- Notification channels: Messages, Likes, Comments, Follows, System
+- Custom notification sounds
+- Notification permission handling (Android 13+)
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 9: SETTINGS (ADVANCED — MATCH WHATSAPP FEATURES)
+═══════════════════════════════════════════════════════════════════════════════
+
+9.1 ACCOUNT SETTINGS
+- Change phone number (if added)
+- Add/Change email
+- Two-Factor Authentication (2FA):
+  - Enable/disable toggle
+  - Setup with TOTP (Time-based OTP)
+  - QR code for authenticator apps
+  - Backup codes generation
+  - Verify 2FA on login
+- Add another account (multi-account support)
+- Switch between accounts (like WhatsApp)
+- Delete account (with confirmation)
+
+9.2 PRIVACY SETTINGS
+- Last seen visibility: Everyone, My contacts, Nobody
+- Profile photo visibility
+- About/Bio visibility
+- Status visibility
+- Read receipts toggle
+- Screenshot prevention for view-once media
+- Blocked users list (unblock option)
+- Default message timer (disappearing messages)
+
+9.3 CHATS SETTINGS
+- Theme:
+  - Light/Dark/System default
+  - Custom theme color: Upload photo → extract dominant colors → apply to app theme
+  - Color picker with preset colors
+  - Wallpaper: Solid color, gradient, or custom image
+- Font size: Small, Medium, Large
+- Chat backup (export)
+- Archive all chats
+- Clear all chats
+- Delete all chats
+
+9.4 NOTIFICATIONS SETTINGS
+- Show previews: Always, When unlocked, Never
+- Reaction notifications
+- Group notifications
+- In-app sounds
+- In-app vibrations
+- Popup notifications
+
+9.5 STORAGE & DATA
+- Network usage stats
+- Storage usage (cache size)
+- Clear cache button
+- Auto-download media: Wi-Fi only, Wi-Fi and cellular, Never
+- Video quality preference
+
+9.6 HELP & LEGAL
+- Terms and Conditions (full text, scrollable, agree checkbox on first launch)
+- Privacy Policy
+- App info (version, build number)
+- Contact support
+- FAQ
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 10: ADVANCED FEATURES
+═══════════════════════════════════════════════════════════════════════════════
+
+10.1 LINK DEVICE (QR CODE)
+- Settings → Link Device
+- Show QR code scanner
+- Scan QR from another device
+- Web/Desktop session management
+- Show active sessions with device info
+- Log out from specific device
+- End all sessions
+
+10.2 SCREENSHOT PREVENTION (VIEW ONCE)
+- When sending media with "View Once":
+  - Use FLAG_SECURE on window to prevent screenshots
+  - Media auto-deletes after viewing
+  - Cannot forward, save, or screenshot
+  - Show warning: "Screenshot detected" if attempted
+  - Timer: Auto-delete after 24 hours if not viewed
+
+10.3 OFFLINE CAPABILITIES
+- Room database for all data caching
+- WorkManager for background sync
+- Queue pending actions (likes, comments, messages)
+- Show offline indicator banner
+- Sync when back online
+- Conflict resolution: Server wins for posts, last-write-wins for profile
+
+10.4 MEDIA CACHE SYSTEM
+- Preload 5 videos ahead in feed
+- Cache video segments for smooth seeking
+- Store thumbnails in LRU cache (max 100MB)
+- Full video cache (max 500MB)
+- Auto-cleanup old cache (7 days unused)
+- Show cache size in settings
+
+10.5 THUMBNAIL GENERATION
+- Auto-generate thumbnails for all videos on upload
+- Store in Supabase Storage: bucket "thumbnails"
+- Cache locally with Coil
+- Show blurred placeholder while loading
+- Extract dominant color for placeholder background
+
+10.6 UPLOAD PROGRESS & BACKGROUND UPLOADING
+- Show circular progress indicator on media
+- Background upload with WorkManager
+- Foreground service notification: "Uploading 2 items..."
+- Progress notification with percentage
+- Completion notification: "Upload complete" or "Upload failed - Tap to retry"
+- Retry failed uploads from notifications
+- Queue multiple uploads
+
+10.7 PAGINATION EVERYWHERE
+- Comments: Load 20 per page, cursor-based
+- Replies: Load 10 per page
+- Feed: Paging 3 with placeholders
+- Followers/Following: Load 30 per page
+- Messages: Load 50 per page, scroll up to load more
+- Explore users: Paging 3
+
+═══════════════════════════════════════════════════════════════════════════════
+FEATURE 11: PERMISSIONS & SYSTEM INTEGRATION
+═══════════════════════════════════════════════════════════════════════════════
+
+11.1 PERMISSIONS (Request gracefully with rationale)
+- Camera (photo/video capture)
+- Microphone (voice notes, video recording)
+- Location (share location, nearby users)
+- Contacts (find friends, send contacts)
+- Storage (save media, pick files)
+- Notifications (Android 13+)
+- Biometric (optional, for app lock)
+
+11.2 TERMS & CONDITIONS / PRIVACY POLICY
+- Show on first app launch (blocking)
+- Must scroll to bottom and check "I agree"
+- Store agreement in DataStore
+- Accessible from Settings → Help
+- Full legal text with sections
+
+11.3 APP LOCK
+- Optional PIN/Biometric lock
+- Lock immediately / after 1 min / after 5 min / after 15 min
+- Fingerprint + Face unlock support
+
+═══════════════════════════════════════════════════════════════════════════════
+UI/UX REQUIREMENTS
+═══════════════════════════════════════════════════════════════════════════════
+
+- Material 3 Design System
+- Smooth animations (Shared element transitions)
+- Skeleton loaders for all async operations
+- Error states with retry buttons
+- Empty states with illustrations
+- Pull-to-refresh on all lists
+- Snackbar for action confirmations
+- Bottom sheets for options/menus
+- Swipe gestures where appropriate
+- Haptic feedback on interactions
+- Accessibility: Content descriptions, large text support, screen reader compatible
+- RTL language support
+- Dynamic colors (Material You) on Android 12+
+
+═══════════════════════════════════════════════════════════════════════════════
+PERFORMANCE REQUIREMENTS
+═══════════════════════════════════════════════════════════════════════════════
+
+- 60fps scrolling on feed
+- Image loading < 200ms with placeholder
+- Video start playback < 500ms
+- App cold start < 2 seconds
+- Battery efficient (batch network requests)
+- Memory efficient (recycle video players)
+- Network efficient (compress all uploads)
+- Disk efficient (smart cache eviction)
+
+═══════════════════════════════════════════════════════════════════════════════
+SECURITY REQUIREMENTS
+═══════════════════════════════════════════════════════════════════════════════
+
+- Encrypt sensitive data in DataStore (EncryptedSharedPreferences)
+- Never log auth tokens
+- Certificate pinning for Supabase API
+- ProGuard/R8 obfuscation rules
+- Root detection (optional)
+- Secure screenshot prevention for sensitive content
+- Biometric auth for sensitive actions
+- SQL injection prevention (parameterized queries)
+- XSS prevention (sanitize all user inputs)
+
+═══════════════════════════════════════════════════════════════════════════════
+TESTING REQUIREMENTS
+═══════════════════════════════════════════════════════════════════════════════
+
+- Unit tests for ViewModels and Use Cases
+- UI tests for critical flows (auth, post, chat)
+- Integration tests for Supabase sync
+- Offline mode testing
+- Performance benchmarks
+
+═══════════════════════════════════════════════════════════════════════════════
+DELIVERABLES
+═══════════════════════════════════════════════════════════════════════════════
+
+Generate the COMPLETE Kotlin codebase with:
+
+1. build.gradle.kts (app level) with ALL dependencies
+2. build.gradle.kts (project level)
+3. settings.gradle.kts
+4. AndroidManifest.xml with all permissions
+5. All Kotlin source files organized by feature
+6. All Compose UI screens
+7. All ViewModels
+8. All Repository classes
+9. All Use Cases
+10. All Data Models
+11. All Room Entities and DAOs
+12. All Hilt Modules
+13. All Navigation graphs
+14. All Supabase service classes
+15. All Utility classes
+16. All Resource files (strings, colors, themes)
+17. Database migration scripts
+18. ProGuard rules
+
+Create a FULLY FUNCTIONAL, PRODUCTION-READY app. Every feature must be implemented with real Supabase integration, not mock data. Handle all edge cases, errors, loading states, and empty states.
+
+═══════════════════════════════════════════════════════════════════════════════
+START BUILDING NOW — IMPLEMENT EVERYTHING ABOVE
+═══════════════════════════════════════════════════════════════════════════════
