@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useRouter } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
@@ -26,7 +25,7 @@ import {
   requestNotificationPermission,
   requestStoragePermission,
 } from "@/hooks/usePermissions";
-import { TERMS_ACCEPTED_KEY } from "@/app/terms";
+import { TERMS_ACCEPTED_KEY, revokeTermsAcceptance } from "@/lib/termsStorage";
 import { Avatar } from "@/components/Avatar";
 
 interface SettingsRowProps {
@@ -149,7 +148,7 @@ export default function SettingsScreen() {
           text: "Reset",
           style: "destructive",
           onPress: async () => {
-            await AsyncStorage.removeItem(TERMS_ACCEPTED_KEY);
+            await revokeTermsAcceptance();
             signOut();
           },
         },

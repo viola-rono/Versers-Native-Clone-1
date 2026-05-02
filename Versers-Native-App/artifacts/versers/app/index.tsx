@@ -3,7 +3,7 @@ import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useAuth } from "@/contexts/AuthContext";
-import { TERMS_ACCEPTED_KEY } from "./terms";
+import { TERMS_ACCEPTED_KEY } from "@/lib/termsStorage";
 
 export default function IndexScreen() {
   const { session, profile, loading } = useAuth();

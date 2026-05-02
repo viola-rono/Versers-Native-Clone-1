@@ -1,4 +1,3 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useRef, useState } from "react";
 import {
@@ -16,27 +15,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
-import { TERMS_SECTIONS, TERMS_DATE, TERMS_VERSION } from "@/lib/termsText";
-
-export const TERMS_ACCEPTED_KEY = "@versers_terms_accepted";
-export const TERMS_ACCEPTED_VERSION_KEY = "@versers_terms_version";
-
-export async function hasAcceptedTerms(): Promise<boolean> {
-  try {
-    const val = await AsyncStorage.getItem(TERMS_ACCEPTED_KEY);
-    return val === "true";
-  } catch {
-    return false;
-  }
-}
-
-export async function markTermsAccepted(): Promise<void> {
-  await AsyncStorage.multiSet([
-    [TERMS_ACCEPTED_KEY, "true"],
-    [TERMS_ACCEPTED_VERSION_KEY, TERMS_VERSION],
-    ["@versers_terms_accepted_at", new Date().toISOString()],
-  ]);
-}
+import { TERMS_SECTIONS, TERMS_DATE } from "@/lib/termsText";
+import { markTermsAccepted } from "@/lib/termsStorage";
 
 export default function TermsScreen() {
   const colors = useColors();
