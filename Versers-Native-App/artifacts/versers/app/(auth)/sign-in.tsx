@@ -81,7 +81,12 @@ export default function SignInScreen() {
           </View>
 
           <View style={styles.field}>
-            <Text style={[styles.label, { color: colors.mutedForeground }]}>Password</Text>
+            <View style={styles.labelRow}>
+              <Text style={[styles.label, { color: colors.mutedForeground }]}>Password</Text>
+              <TouchableOpacity onPress={() => router.push("/(auth)/forgot-password")}>
+                <Text style={[styles.forgotLink, { color: colors.primary }]}>Forgot password?</Text>
+              </TouchableOpacity>
+            </View>
             <View style={[styles.inputWrap, { backgroundColor: colors.input, borderColor: colors.border }]}>
               <Feather name="lock" size={16} color={colors.mutedForeground} style={styles.inputIcon} />
               <TextInput
@@ -133,7 +138,9 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 15, marginTop: 6, marginBottom: 32 },
   form: { gap: 16 },
   field: { gap: 8 },
+  labelRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   label: { fontSize: 13, fontWeight: "500", letterSpacing: 0.3 },
+  forgotLink: { fontSize: 13, fontWeight: "500" },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",

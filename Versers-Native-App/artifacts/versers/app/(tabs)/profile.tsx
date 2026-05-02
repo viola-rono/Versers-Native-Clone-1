@@ -85,10 +85,20 @@ export default function ProfileScreen() {
     return n.toString();
   };
 
+  const goToFollowers = () => {
+    if (!user) return;
+    router.push({ pathname: "/followers/[userId]", params: { userId: user.id, type: "followers" } });
+  };
+
+  const goToFollowing = () => {
+    if (!user) return;
+    router.push({ pathname: "/followers/[userId]", params: { userId: user.id, type: "following" } });
+  };
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>
+        <Text style={[styles.headerTitle, { color: colors.foreground }]} selectable={false}>
           @{profile?.username ?? "profile"}
         </Text>
         <View style={styles.headerActions}>
@@ -111,33 +121,33 @@ export default function ProfileScreen() {
             </View>
           </TouchableOpacity>
 
-          <Text style={[styles.displayName, { color: colors.foreground }]}>
+          <Text style={[styles.displayName, { color: colors.foreground }]} selectable={false}>
             {profile?.full_name ?? profile?.username ?? "User"}
           </Text>
           {profile?.bio ? (
-            <Text style={[styles.bio, { color: colors.mutedForeground }]}>{profile.bio}</Text>
+            <Text style={[styles.bio, { color: colors.mutedForeground }]} selectable={false}>{profile.bio}</Text>
           ) : null}
           {profile?.location ? (
             <View style={styles.locationRow}>
               <Feather name="map-pin" size={12} color={colors.mutedForeground} />
-              <Text style={[styles.location, { color: colors.mutedForeground }]}>{profile.location}</Text>
+              <Text style={[styles.location, { color: colors.mutedForeground }]} selectable={false}>{profile.location}</Text>
             </View>
           ) : null}
 
           <View style={styles.statsRow}>
             <View style={styles.stat}>
-              <Text style={[styles.statNum, { color: colors.foreground }]}>{statCount(posts.length)}</Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Posts</Text>
+              <Text style={[styles.statNum, { color: colors.foreground }]} selectable={false}>{statCount(posts.length)}</Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]} selectable={false}>Posts</Text>
             </View>
             <View style={styles.statDivider} />
-            <TouchableOpacity style={styles.stat}>
-              <Text style={[styles.statNum, { color: colors.foreground }]}>{statCount(profile?.followers_count ?? 0)}</Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Followers</Text>
+            <TouchableOpacity style={styles.stat} onPress={goToFollowers}>
+              <Text style={[styles.statNum, { color: colors.foreground }]} selectable={false}>{statCount(profile?.followers_count ?? 0)}</Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]} selectable={false}>Followers</Text>
             </TouchableOpacity>
             <View style={styles.statDivider} />
-            <TouchableOpacity style={styles.stat}>
-              <Text style={[styles.statNum, { color: colors.foreground }]}>{statCount(profile?.following_count ?? 0)}</Text>
-              <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>Following</Text>
+            <TouchableOpacity style={styles.stat} onPress={goToFollowing}>
+              <Text style={[styles.statNum, { color: colors.foreground }]} selectable={false}>{statCount(profile?.following_count ?? 0)}</Text>
+              <Text style={[styles.statLabel, { color: colors.mutedForeground }]} selectable={false}>Following</Text>
             </TouchableOpacity>
           </View>
 
@@ -146,7 +156,7 @@ export default function ProfileScreen() {
               style={[styles.editBtn, { borderColor: colors.border }]}
               onPress={() => router.push("/edit-profile")}
             >
-              <Text style={[styles.editBtnText, { color: colors.foreground }]}>Edit Profile</Text>
+              <Text style={[styles.editBtnText, { color: colors.foreground }]} selectable={false}>Edit Profile</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.shareBtn, { borderColor: colors.border }]}
@@ -169,12 +179,12 @@ export default function ProfileScreen() {
         ) : posts.length === 0 ? (
           <View style={styles.emptyGrid}>
             <Feather name="grid" size={36} color={colors.mutedForeground} />
-            <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No posts yet</Text>
+            <Text style={[styles.emptyTitle, { color: colors.foreground }]} selectable={false}>No posts yet</Text>
             <TouchableOpacity
               style={[styles.createFirstBtn, { backgroundColor: colors.primary }]}
               onPress={() => router.push("/(tabs)/create")}
             >
-              <Text style={[styles.createFirstText, { color: colors.primaryForeground }]}>Create your first post</Text>
+              <Text style={[styles.createFirstText, { color: colors.primaryForeground }]} selectable={false}>Create your first post</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -184,7 +194,7 @@ export default function ProfileScreen() {
                 {post.media_urls?.[0] ? (
                   <Image source={{ uri: post.media_urls[0] }} style={styles.gridImage} contentFit="cover" />
                 ) : (
-                  <Text style={styles.gridText} numberOfLines={4}>{post.content}</Text>
+                  <Text style={styles.gridText} numberOfLines={4} selectable={false}>{post.content}</Text>
                 )}
               </TouchableOpacity>
             ))}

@@ -35,6 +35,7 @@ const notifColor = (type: string) => {
     case "follow": return "#8B5CF6";
     case "mention": return "#F59E0B";
     case "repost": return "#22C55E";
+    case "message": return "#06B6D4";
     default: return "#6B7280";
   }
 };
@@ -56,12 +57,12 @@ export default function NotificationsScreen() {
       .select("*")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(60);
     setNotifications(data ?? []);
     setLoading(false);
   }, [user]);
 
-  const markAllRead = async () => {
+  const markAllRead = useCallback(async () => {
     if (!user) return;
     await supabase
       .from("notifications")
@@ -69,18 +70,67 @@ export default function NotificationsScreen() {
       .eq("user_id", user.id)
       .eq("is_read", false);
     setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
-  };
+  }, [user]);
 
-  useEffect(() => { fetchNotifications(); }, [fetchNotifications]);
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    const channel = supabase
+      .channel(`notifications:${user.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "INSERT",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${user.id}`,
+        },
+        (payload) => {
+          setNotifications((prev) => [payload.new as Notification, ...prev]);
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [user]);
+
+  useEffect(() => {
+    if (!loading && user) {
+      const unread = notifications.some((n) => !n.is_read);
+      if (unread) markAllRead();
+    }
+  }, [loading, notifications, user, markAllRead]);
 
   const formatTime = (ts: string) => {
     const diff = Date.now() - new Date(ts).getTime();
     const m = Math.floor(diff / 60000);
-    if (m < 1) return "now";
+    if (m < 1) return "just now";
     if (m < 60) return `${m}m ago`;
     const h = Math.floor(m / 60);
     if (h < 24) return `${h}h ago`;
     return `${Math.floor(h / 24)}d ago`;
+  };
+
+  const handleNotifPress = (item: Notification) => {
+    if (!item.is_read) {
+      supabase.from("notifications").update({ is_read: true }).eq("id", item.id).then(() => {
+        setNotifications((prev) =>
+          prev.map((n) => (n.id === item.id ? { ...n, is_read: true } : n))
+        );
+      });
+    }
+    const data = item.data as Record<string, string> | null;
+    if (item.type === "message" && data?.conversationId) {
+      router.push(`/chat/${data.conversationId}`);
+    } else if ((item.type === "like" || item.type === "comment" || item.type === "repost") && data?.postId) {
+      router.push("/(tabs)/feed");
+    } else if (item.type === "follow" && data?.actor_id) {
+      router.push(`/profile/${data.actor_id}`);
+    }
   };
 
   const renderItem = ({ item }: { item: Notification }) => (
@@ -92,16 +142,18 @@ export default function NotificationsScreen() {
           borderBottomColor: colors.border,
         },
       ]}
+      onPress={() => handleNotifPress(item)}
+      activeOpacity={0.75}
     >
       <View style={[styles.notifIcon, { backgroundColor: `${notifColor(item.type)}20` }]}>
         <Feather name={notifIcon(item.type) as any} size={18} color={notifColor(item.type)} />
       </View>
       <View style={styles.notifContent}>
-        <Text style={[styles.notifTitle, { color: colors.foreground }]}>{item.title}</Text>
-        <Text style={[styles.notifBody, { color: colors.mutedForeground }]} numberOfLines={2}>
+        <Text style={[styles.notifTitle, { color: colors.foreground }]} selectable={false}>{item.title}</Text>
+        <Text style={[styles.notifBody, { color: colors.mutedForeground }]} numberOfLines={2} selectable={false}>
           {item.body}
         </Text>
-        <Text style={[styles.notifTime, { color: colors.mutedForeground }]}>
+        <Text style={[styles.notifTime, { color: colors.mutedForeground }]} selectable={false}>
           {formatTime(item.created_at)}
         </Text>
       </View>
@@ -117,9 +169,9 @@ export default function NotificationsScreen() {
         <TouchableOpacity onPress={() => router.back()}>
           <Feather name="arrow-left" size={22} color={colors.foreground} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.foreground }]}>Notifications</Text>
+        <Text style={[styles.title, { color: colors.foreground }]} selectable={false}>Notifications</Text>
         <TouchableOpacity onPress={markAllRead}>
-          <Text style={[styles.markRead, { color: colors.primary }]}>Mark all read</Text>
+          <Text style={[styles.markRead, { color: colors.primary }]} selectable={false}>Mark all read</Text>
         </TouchableOpacity>
       </View>
 
@@ -137,7 +189,10 @@ export default function NotificationsScreen() {
           ListEmptyComponent={
             <View style={styles.empty}>
               <Feather name="bell-off" size={40} color={colors.mutedForeground} />
-              <Text style={[styles.emptyTitle, { color: colors.foreground }]}>No notifications</Text>
+              <Text style={[styles.emptyTitle, { color: colors.foreground }]} selectable={false}>No notifications</Text>
+              <Text style={[styles.emptyText, { color: colors.mutedForeground }]} selectable={false}>
+                Activity from followers will appear here
+              </Text>
             </View>
           }
         />
@@ -167,17 +222,19 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   notifIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     alignItems: "center",
     justifyContent: "center",
+    flexShrink: 0,
   },
   notifContent: { flex: 1 },
   notifTitle: { fontSize: 14, fontWeight: "600" },
   notifBody: { fontSize: 13, marginTop: 2, lineHeight: 18 },
-  notifTime: { fontSize: 11, marginTop: 4 },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
+  notifTime: { fontSize: 11, marginTop: 5 },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, flexShrink: 0 },
   empty: { alignItems: "center", paddingTop: 80, gap: 12 },
   emptyTitle: { fontSize: 18, fontWeight: "700" },
+  emptyText: { fontSize: 14, textAlign: "center", paddingHorizontal: 40 },
 });

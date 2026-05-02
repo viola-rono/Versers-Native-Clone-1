@@ -1,16 +1,46 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useColors } from "@/hooks/useColors";
 import { Message } from "@/lib/types";
+import { AutolinkText } from "./AutolinkText";
 
 interface MessageBubbleProps {
   message: Message;
   isMine: boolean;
   showAvatar?: boolean;
+  onLongPress?: (message: Message) => void;
 }
 
-export function MessageBubble({ message, isMine }: MessageBubbleProps) {
+function DoubleCheck({ status }: { status: string }) {
+  const colors = useColors();
+  const color = status === "seen" ? "#60A5FA" : colors.mutedForeground;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <Feather name="check" size={11} color={color} />
+      <Feather name="check" size={11} color={color} style={{ marginLeft: -5 }} />
+    </View>
+  );
+}
+
+function StatusIcon({ status, isMine }: { status: string; isMine: boolean }) {
+  const colors = useColors();
+  if (!isMine) return null;
+  switch (status) {
+    case "pending":
+      return <Feather name="clock" size={11} color={colors.mutedForeground} />;
+    case "sent":
+      return <Feather name="check" size={11} color={colors.mutedForeground} />;
+    case "delivered":
+      return <DoubleCheck status="delivered" />;
+    case "seen":
+      return <DoubleCheck status="seen" />;
+    default:
+      return null;
+  }
+}
+
+export function MessageBubble({ message, isMine, onLongPress }: MessageBubbleProps) {
   const colors = useColors();
 
   const formatTime = (ts: string) => {
@@ -18,31 +48,36 @@ export function MessageBubble({ message, isMine }: MessageBubbleProps) {
     return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   };
 
-  const getStatusIcon = () => {
-    if (!isMine) return null;
-    switch (message.status) {
-      case "pending":
-        return <Feather name="clock" size={12} color={colors.mutedForeground} />;
-      case "sent":
-        return <Feather name="check" size={12} color={colors.mutedForeground} />;
-      case "delivered":
-        return <Feather name="check-circle" size={12} color={colors.mutedForeground} />;
-      case "seen":
-        return <Feather name="check-circle" size={12} color="#60A5FA" />;
-      default:
-        return null;
-    }
-  };
+  const textColor = isMine ? colors.primaryForeground : colors.foreground;
+  const timeColor = isMine ? "rgba(255,255,255,0.55)" : colors.mutedForeground;
+  const linkColor = isMine ? "rgba(255,255,255,0.9)" : colors.primary;
 
   return (
-    <View style={[styles.container, isMine ? styles.myContainer : styles.theirContainer]}>
+    <TouchableOpacity
+      activeOpacity={0.85}
+      onLongPress={() => onLongPress?.(message)}
+      delayLongPress={350}
+      style={[styles.container, isMine ? styles.myContainer : styles.theirContainer]}
+    >
       {message.reply_message && (
-        <View style={[styles.replyBox, { borderLeftColor: colors.primary, backgroundColor: colors.secondary }]}>
-          <Text style={[styles.replyText, { color: colors.mutedForeground }]} numberOfLines={1}>
+        <View
+          style={[
+            styles.replyBox,
+            { borderLeftColor: colors.primary, backgroundColor: isMine ? "rgba(0,0,0,0.15)" : colors.secondary },
+          ]}
+        >
+          <Text style={[styles.replyText, { color: isMine ? "rgba(255,255,255,0.7)" : colors.mutedForeground }]} numberOfLines={1} selectable={false}>
             {message.reply_message.content}
           </Text>
         </View>
       )}
+
+      {(message as any).is_edited && (
+        <Text style={[styles.editedLabel, { color: isMine ? "rgba(255,255,255,0.5)" : colors.mutedForeground }]} selectable={false}>
+          edited
+        </Text>
+      )}
+
       <View
         style={[
           styles.bubble,
@@ -52,24 +87,26 @@ export function MessageBubble({ message, isMine }: MessageBubbleProps) {
         ]}
       >
         {message.content ? (
-          <Text style={[styles.text, { color: isMine ? colors.primaryForeground : colors.foreground }]}>
-            {message.content}
-          </Text>
+          <AutolinkText
+            text={message.content}
+            style={[styles.text, { color: textColor }]}
+            linkStyle={{ color: linkColor }}
+          />
         ) : null}
         <View style={styles.meta}>
-          <Text style={[styles.time, { color: isMine ? "rgba(255,255,255,0.6)" : colors.mutedForeground }]}>
+          <Text style={[styles.time, { color: timeColor }]} selectable={false}>
             {formatTime(message.created_at)}
           </Text>
-          {getStatusIcon()}
+          <StatusIcon status={message.status} isMine={isMine} />
         </View>
       </View>
-    </View>
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    maxWidth: "75%",
+    maxWidth: "78%",
     marginVertical: 2,
     marginHorizontal: 12,
   },
@@ -86,16 +123,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 9,
   },
-  myBubble: {
-    borderBottomRightRadius: 4,
-  },
-  theirBubble: {
-    borderBottomLeftRadius: 4,
-  },
-  text: {
-    fontSize: 15,
-    lineHeight: 21,
-  },
+  myBubble: { borderBottomRightRadius: 4 },
+  theirBubble: { borderBottomLeftRadius: 4 },
+  text: { fontSize: 15, lineHeight: 21 },
   meta: {
     flexDirection: "row",
     alignItems: "center",
@@ -103,9 +133,7 @@ const styles = StyleSheet.create({
     marginTop: 3,
     gap: 4,
   },
-  time: {
-    fontSize: 10,
-  },
+  time: { fontSize: 10 },
   replyBox: {
     borderLeftWidth: 3,
     paddingLeft: 8,
@@ -114,7 +142,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     paddingRight: 8,
   },
-  replyText: {
-    fontSize: 12,
-  },
+  replyText: { fontSize: 12 },
+  editedLabel: { fontSize: 10, marginBottom: 2, marginHorizontal: 4 },
 });

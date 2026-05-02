@@ -58,6 +58,7 @@ export interface Message {
   message_type: string;
   status: string;
   reply_to: string | null;
+  is_edited?: boolean;
   created_at: string;
   profiles?: Profile;
   reply_message?: Message;
